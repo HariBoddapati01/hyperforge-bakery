@@ -42,6 +42,11 @@ source "amazon-ebs" "hyperv_host" {
   user_data_file = "${path.root}/bootstrap-winrm.ps1"
   ami_name       = "hyperforge-hyperv-host-{{timestamp}}"
 
+  # The final provisioner runs Sysprep through EC2Launch, which shuts the
+  # instance down itself. Packer waits for that stop instead of issuing its
+  # own; it must not race the shutdown.
+  disable_stop_instance = true
+
   tags = {
     project = "hyperforge"
     role    = "hyperv-host"
@@ -62,6 +67,20 @@ build {
     inline = [
       "if ((Get-WindowsFeature Hyper-V).InstallState -ne 'Installed') { throw 'Hyper-V role not installed' }",
       "Write-Host 'Hyper-V role verified'",
+    ]
+  }
+
+  # bootstrap-winrm.ps1 ran as this build instance's user data, and EC2Launch
+  # v2 runs user data only on an instance's first boot. Snapshotting now would
+  # bake that "already booted" state into the AMI: hosts launched from it would
+  # skip hyperforge-core's userdata.ps1, so no guest would ever start and the
+  # e2e leg would wait out its full timeout. Sysprep (generalize + EC2Launch
+  # reset) re-arms first boot, along with a fresh hostname, SID, and random
+  # Administrator password, then shuts the instance down for the snapshot.
+  # This must stay the last provisioner: the WinRM session ends with it.
+  provisioner "powershell" {
+    inline = [
+      "& \"$env:ProgramFiles\\Amazon\\EC2Launch\\ec2launch.exe\" sysprep --shutdown=true",
     ]
   }
 }
