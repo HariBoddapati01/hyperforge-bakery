@@ -17,7 +17,7 @@ This repo bakes two kinds of images:
 | Build | Base | Baked in | Build instance |
 |-------|------|----------|----------------|
 | `kvm-host` | Ubuntu 24.04 | qemu-kvm, libvirt, virt-install, awscli | `c6i.2xlarge` — cheap; nested virt is only needed at *runtime*, not bake time |
-| `hyperv-host` | Windows Server 2022 | Hyper-V role (verified after reboot), AWS.Tools.S3 | `m6i.metal` — the role install itself requires real VT-x |
+| `hyperv-host` | Windows Server 2022 | Hyper-V role (verified after reboot), AWS.Tools.S3; Sysprep-generalized last so EC2Launch runs the runtime userdata on first boot | `m6i.metal` — the role install itself requires real VT-x |
 
 ```sh
 ./scripts/build.sh kvm        # resolves the profile, bakes the right host AMI
